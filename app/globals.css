@@ -1,26 +1,127 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@plugin "daisyui" {
+  themes: pathly --default;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@theme {
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-manrope);
+  --color-primary: #7C5CFF;
+  --color-primary-hover: #6A49F0;
+  --color-success: #22C55E;
+  --color-warning: #F5B83D;
+  --color-info: #3B82F6;
+  --color-error: #EF4444;
+  --color-background: #0B0D14;
+  --color-surface: #12151F;
+  --color-surface-2: #181C29;
+  --color-border: rgba(255,255,255,0.08);
+  --color-text-primary: #E8EAF2;
+  --color-text-muted: #9AA3B8;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@plugin "daisyui/theme" {
+  name: "pathly";
+  color-scheme: "dark";
+  --color-base-100: #0B0D14;
+  --color-base-200: #12151F;
+  --color-base-300: #181C29;
+  --color-base-content: #E8EAF2;
+  --color-primary: #7C5CFF;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #181C29;
+  --color-secondary-content: #E8EAF2;
+  --color-accent: #3B82F6;
+  --color-accent-content: #FFFFFF;
+  --color-neutral: #12151F;
+  --color-neutral-content: #E8EAF2;
+  --color-info: #3B82F6;
+  --color-info-content: #FFFFFF;
+  --color-success: #22C55E;
+  --color-success-content: #FFFFFF;
+  --color-warning: #F5B83D;
+  --color-warning-content: #0B0D14;
+  --color-error: #EF4444;
+  --color-error-content: #FFFFFF;
+  --rounded-box: 1rem;
+  --rounded-btn: 0.5rem;
+  --rounded-badge: 1.9rem;
+  --animation-btn: 0.25s;
+  --animation-input: .2s;
+  --btn-focus-scale: 0.98;
+  --border-btn: 1px;
+  --tab-border: 1px;
+  --tab-radius: 0.5rem;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-inter);
   }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-manrope);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text-primary);
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-surface);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-surface-2);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-border);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-2) 50%, var(--color-surface) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  .toast-success { background: var(--color-success); color: white; }
+  .toast-error { background: var(--color-error); color: white; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .btn-primary {
+    @apply bg-primary text-primary-content hover:bg-[var(--color-primary-hover)] transition-colors;
+  }
+  .btn-secondary {
+    @apply bg-secondary text-secondary-content hover:bg-base-300 transition-colors;
+  }
+  .input-primary {
+    @apply bg-base-300 border-border text-base-content placeholder:text-base-content/50 focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+  .card-primary {
+    @apply bg-base-200 border border-border;
+  }
+  .badge-success {
+    @apply bg-success text-success-content;
+  }
+  .badge-warning {
+    @apply bg-warning text-warning-content;
+  }
+  .badge-info {
+    @apply bg-info text-info-content;
+  }
+  .badge-error {
+    @apply bg-error text-error-content;
+  }
+  .badge-neutral {
+    @apply bg-neutral text-neutral-content;
+  }
 }
