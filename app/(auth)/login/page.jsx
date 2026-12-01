@@ -74,8 +74,7 @@ export default function LoginPage() {
         };
         const defaultRedirect = roleRedirects[userRole?.toLowerCase()] || "/seeker/dashboard";
         const target = next && isValidNext(next, userRole) ? next : defaultRedirect;
-        router.push(target);
-        router.refresh();
+        window.location.assign(target);
       }
     } catch (err) {
       setErrors({ form: "An error occurred. Please try again." });

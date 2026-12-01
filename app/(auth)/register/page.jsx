@@ -160,9 +160,8 @@ export default function RegisterPage() {
             admin: "/admin/dashboard",
           };
           const defaultRedirect = roleRedirects[formData.role?.toLowerCase()] || "/seeker/dashboard";
-          const target = next && isValidNext(next, formData.role?.toLowerCase()) ? next : defaultRedirect;
-          router.push(target);
-          router.refresh();
+           const target = next && isValidNext(next, formData.role?.toLowerCase()) ? next : defaultRedirect;
+           window.location.assign(target);
         }
       }
     } catch (err) {
