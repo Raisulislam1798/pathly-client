@@ -8,62 +8,25 @@ export function RoleGuard({ children, allowedRoles, fallback = null }) {
   const router = useRouter();
   const pathname = usePathname();
   const { data: session, isLoading } = useSession();
-  const [authorized, setAuthorized] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [redirectTriggered, setRedirectTriggered] = useState(false);
 
   useEffect(() => {
-    const checkAuth = async () => {
-      // Prevent multiple redirects
-      if (redirectTriggered) return;
+    if (isLoading) return;
+    if (!session) {
+      window.location.assign(`/login?next=${encodeURIComponent(pathname || "/")}`);
+      return;
+    }
+    const userRole = session.user?.role?.toLowerCase();
+    if (allowedRoles && !allowedRoles.map((r) => r.toLowerCase()).includes(userRole)) {
+      const redirectMap = {
+        seeker: "/seeker/dashboard",
+        recruiter: "/recruiter/dashboard",
+        admin: "/admin/dashboard",
+      };
+      window.location.assign(redirectMap[userRole] || "/");
+    }
+  }, [session, isLoading, router, pathname, allowedRoles]);
 
-      // Block all redirects while session is still loading/hydrating.
-      // On page reload, useSession() resolves asynchronously; redirecting
-      // before it settles causes a flash to /login or /register.
-      if (isLoading) {
-        return;
-      }
-
-      try {
-        // Authentication is enforced by middleware (server-side cookie check).
-        // RoleGuard only handles role-based authorization, not authentication.
-        // If session is null here, middleware should have already redirected;
-        // show fallback/null instead of flashing to /login on the client.
-        if (!session) {
-          setAuthorized(false);
-          setLoading(false);
-          return;
-        }
-
-        // Session exists, check role
-        if (allowedRoles) {
-          const userRole = session.user?.role?.toLowerCase();
-          if (!allowedRoles.map(r => r.toLowerCase()).includes(userRole)) {
-            // Wrong role - redirect to correct dashboard
-            setRedirectTriggered(true);
-            const redirectMap = {
-              seeker: "/seeker/dashboard",
-              recruiter: "/recruiter/dashboard",
-              admin: "/admin/dashboard",
-            };
-            router.push(redirectMap[userRole] || "/");
-            return;
-          }
-        }
-
-        // Authorized
-        setAuthorized(true);
-      } catch (e) {
-        setAuthorized(false);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    checkAuth();
-  }, [session, isLoading, router, pathname, allowedRoles, redirectTriggered]);
-
-  if (loading || isLoading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="skeleton h-8 w-32 rounded"></div>
@@ -71,7 +34,12 @@ export function RoleGuard({ children, allowedRoles, fallback = null }) {
     );
   }
 
-  if (!authorized) return fallback ?? null;
+  if (!session) return fallback ?? null;
+
+  const userRole = session.user?.role?.toLowerCase();
+  if (allowedRoles && !allowedRoles.map((r) => r.toLowerCase()).includes(userRole)) {
+    return fallback ?? null;
+  }
 
   return children;
 }
