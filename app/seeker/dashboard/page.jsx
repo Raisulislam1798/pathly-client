@@ -38,13 +38,17 @@ export default function SeekerDashboardPage() {
     async function fetchDashboardData() {
       try {
         const [statsRes, usageRes, activityRes] = await Promise.all([
-          api.get("/api/seeker/stats"),
-          api.get("/api/seeker/usage"),
-          api.get("/api/seeker/activity"),
+          api.get("/seeker/stats"),
+          api.get("/seeker/usage"),
+          api.get("/seeker/activity"),
         ]);
-        setStats(statsRes);
-        setUsage(usageRes);
-        setActivity(activityRes);
+        setStats(statsRes || {});
+        setUsage({
+          applications: { used: 0, limit: 3, ...(usageRes?.applications || {}) },
+          savedJobs: { used: 0, limit: Infinity, ...(usageRes?.savedJobs || {}) },
+          resetDate: usageRes?.resetDate || null,
+        });
+        setActivity(activityRes?.activity || []);
       } catch (err) {
         console.error("Failed to fetch dashboard data:", err);
       } finally {
@@ -71,8 +75,13 @@ export default function SeekerDashboardPage() {
     );
   }
 
-  const applicationsPercent = usage.applications.limit === Infinity ? 0 : Math.min(100, (usage.applications.used / usage.applications.limit) * 100);
-  const savedJobsPercent = usage.savedJobs.limit === Infinity ? 0 : Math.min(100, (usage.savedJobs.used / usage.savedJobs.limit) * 100);
+  const applicationsLimit = usage?.applications?.limit ?? 3;
+  const applicationsUsed = usage?.applications?.used ?? 0;
+  const savedJobsLimit = usage?.savedJobs?.limit ?? Infinity;
+  const savedJobsUsed = usage?.savedJobs?.used ?? 0;
+
+  const applicationsPercent = applicationsLimit === Infinity || applicationsLimit <= 0 ? 0 : Math.min(100, (applicationsUsed / applicationsLimit) * 100);
+  const savedJobsPercent = savedJobsLimit === Infinity || savedJobsLimit <= 0 ? 0 : Math.min(100, (savedJobsUsed / savedJobsLimit) * 100);
 
   return (
     <div className="space-y-8">
@@ -123,25 +132,25 @@ export default function SeekerDashboardPage() {
                 <div>
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-base-content/60">Applications</span>
-                    <span className="font-medium text-base-content">{usage.applications.used} / {usage.applications.limit === Infinity ? "∞" : usage.applications.limit}</span>
+                    <span className="font-medium text-base-content">{applicationsUsed} / {applicationsLimit === Infinity ? "∞" : applicationsLimit}</span>
                   </div>
                   <div className="h-2 bg-base-300 rounded-full overflow-hidden">
-                    <div className={`${usage.applications.used >= usage.applications.limit ? "bg-error" : "bg-primary"} h-full rounded-full`} style={{ width: `${applicationsPercent}%` }}></div>
+                    <div className={`${applicationsUsed >= applicationsLimit ? "bg-error" : "bg-primary"} h-full rounded-full`} style={{ width: `${applicationsPercent}%` }}></div>
                   </div>
-                  {usage.applications.used >= usage.applications.limit && (
+                  {applicationsUsed >= applicationsLimit && applicationsLimit !== Infinity && (
                     <p className="text-xs text-base-content/50 mt-1">Limit reached — <Link href="/pricing" className="text-primary hover:underline">Upgrade</Link> to apply more</p>
                   )}
                 </div>
                 <div>
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-base-content/60">Saved Jobs</span>
-                    <span className="font-medium text-base-content">{usage.savedJobs.used} / {usage.savedJobs.limit === Infinity ? "∞" : usage.savedJobs.limit}</span>
+                    <span className="font-medium text-base-content">{savedJobsUsed} / {savedJobsLimit === Infinity ? "∞" : savedJobsLimit}</span>
                   </div>
                   <div className="h-2 bg-base-300 rounded-full overflow-hidden">
                     <div className="bg-primary h-full rounded-full" style={{ width: `${savedJobsPercent}%` }}></div>
                   </div>
                 </div>
-                {usage.resetDate && <p className="text-xs text-base-content/50">Resets on {new Date(usage.resetDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
+                {usage?.resetDate && <p className="text-xs text-base-content/50">Resets on {new Date(usage.resetDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
               </div>
             </div>
           </div>

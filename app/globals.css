@@ -1,57 +1,25 @@
 @import "tailwindcss";
-@plugin "daisyui" {
-  themes: pathly --default;
-}
+@plugin "daisyui";
 
 @theme {
   --font-sans: var(--font-inter);
   --font-heading: var(--font-manrope);
-  --color-primary: #7C5CFF;
-  --color-primary-hover: #6A49F0;
+  --color-primary: #6366F1;
+  --color-primary-hover: #4F46E5;
+  --color-primary-light: #818CF8;
   --color-success: #22C55E;
   --color-warning: #F5B83D;
   --color-info: #3B82F6;
   --color-error: #EF4444;
-  --color-background: #0B0D14;
-  --color-surface: #12151F;
-  --color-surface-2: #181C29;
-  --color-border: rgba(255,255,255,0.08);
-  --color-text-primary: #E8EAF2;
-  --color-text-muted: #9AA3B8;
-}
-
-@plugin "daisyui/theme" {
-  name: "pathly";
-  color-scheme: "dark";
-  --color-base-100: #0B0D14;
-  --color-base-200: #12151F;
-  --color-base-300: #181C29;
-  --color-base-content: #E8EAF2;
-  --color-primary: #7C5CFF;
-  --color-primary-content: #FFFFFF;
-  --color-secondary: #181C29;
-  --color-secondary-content: #E8EAF2;
-  --color-accent: #3B82F6;
-  --color-accent-content: #FFFFFF;
-  --color-neutral: #12151F;
-  --color-neutral-content: #E8EAF2;
-  --color-info: #3B82F6;
-  --color-info-content: #FFFFFF;
-  --color-success: #22C55E;
-  --color-success-content: #FFFFFF;
-  --color-warning: #F5B83D;
-  --color-warning-content: #0B0D14;
-  --color-error: #EF4444;
-  --color-error-content: #FFFFFF;
-  --rounded-box: 1rem;
-  --rounded-btn: 0.5rem;
-  --rounded-badge: 1.9rem;
-  --animation-btn: 0.25s;
-  --animation-input: .2s;
-  --btn-focus-scale: 0.98;
-  --border-btn: 1px;
-  --tab-border: 1px;
-  --tab-radius: 0.5rem;
+  --color-background: #0E0E10;
+  --color-surface: #141416;
+  --color-surface-elevated: #1E1E1E;
+  --color-card: #16161A;
+  --color-border: rgba(255,255,255,0.06);
+  --color-border-strong: rgba(255,255,255,0.12);
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #A1A1AA;
+  --color-text-muted: #71717A;
 }
 
 @layer base {
@@ -73,18 +41,18 @@
     background: var(--color-surface);
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--color-surface-2);
+    background: var(--color-surface-elevated);
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-border);
+    background: var(--color-border-strong);
   }
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
   .skeleton {
-    background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-2) 50%, var(--color-surface) 75%);
+    background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-elevated) 50%, var(--color-surface) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
   }
@@ -94,34 +62,54 @@
   }
   .toast-success { background: var(--color-success); color: white; }
   .toast-error { background: var(--color-error); color: white; }
+  svg:not([width]):not([height]) {
+    width: 1em;
+    height: 1em;
+  }
 }
 
 @layer components {
+  .input-primary {
+    @apply bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20;
+  }
   .btn-primary {
-    @apply bg-primary text-primary-content hover:bg-[var(--color-primary-hover)] transition-colors;
+    @apply bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] transition-colors;
   }
   .btn-secondary {
-    @apply bg-secondary text-secondary-content hover:bg-base-300 transition-colors;
-  }
-  .input-primary {
-    @apply bg-base-300 border-border text-base-content placeholder:text-base-content/50 focus:border-primary focus:ring-2 focus:ring-primary/20;
+    @apply bg-[var(--color-card)] text-[var(--color-text-primary)] border-[var(--color-border)] hover:bg-[var(--color-surface)] hover:border-[var(--color-border-strong)] transition-all;
   }
   .card-primary {
-    @apply bg-base-200 border border-border;
+    @apply bg-[var(--color-card)] border-[var(--color-border)];
   }
-  .badge-success {
-    @apply bg-success text-success-content;
-  }
-  .badge-warning {
-    @apply bg-warning text-warning-content;
-  }
-  .badge-info {
-    @apply bg-info text-info-content;
-  }
-  .badge-error {
-    @apply bg-error text-error-content;
+  .badge-primary {
+    @apply bg-[var(--color-primary)]/15 text-[var(--color-primary)] border-[var(--color-primary)]/30;
   }
   .badge-neutral {
-    @apply bg-neutral text-neutral-content;
+    @apply bg-[var(--color-surface)] text-[var(--color-text-secondary)] border-[var(--color-border)];
+  }
+  .badge-success {
+    @apply bg-[var(--color-success)]/15 text-[var(--color-success)] border-[var(--color-success)]/30;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-20px); }
+  }
+  .animate-pulse-slow {
+    animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  .gradient-text {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
   }
 }

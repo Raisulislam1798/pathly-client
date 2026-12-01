@@ -2,10 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "@/lib/auth-client";
-import { useModal } from "@/components/ui/Modal";
+import { api } from "@/lib/api";
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonStatCard } from "@/components/ui/Skeletons";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import Link from "next/link";
 
 const PLANS = {
   free: { name: "Free", price: 0, recruiterLimit: 2, seekerLimit: 3, features: ["2 job posts/month", "Basic analytics", "Email support", "Standard job visibility"] },
@@ -16,142 +20,65 @@ const PLANS = {
 
 const planOrder = ["free", "basic", "pro", "ultra"];
 
-function BillingContent() {
-  const { data: session } = useSession();
-  const { openModal } = useModal();
-  const [usage, setUsage] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [paymentProcessing, setPaymentProcessing] = useState(false);
+function formatPrice(price, currency) {
+  const USD_TO_BDT = 120;
+  if (currency === "BDT") {
+    return `৳${(price * USD_TO_BDT).toLocaleString()}`;
+  }
+  return `$${price}`;
+}
 
-  const currentPlan = session?.user?.plan || "free";
+export default function BillingPage() {
+  const { data: session, refresh } = useSession();
+  const user = session?.user;
+  const [usage, setUsage] = useState(null);
+  const [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [currency, setCurrency] = useState("USD");
+  const [error, setError] = useState(null);
+
+  const currentPlan = user?.plan || "free";
   const planData = PLANS[currentPlan];
   const currentPlanIndex = planOrder.indexOf(currentPlan);
   const isUpgrade = planData.price > 0;
+  const planExpiresAt = user?.planExpiresAt ? new Date(user.planExpiresAt) : null;
+  const isPlanActive = planExpiresAt && planExpiresAt > new Date();
+
+  // Refresh session on payment success return
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("session_id") || params.get("mock") === "1") {
+      refresh();
+      // Clean URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [refresh]);
 
   useEffect(() => {
-    async function fetchUsage() {
-      const token = session?.accessToken || session?.token;
-      if (!token) {
+    async function fetchData() {
+      if (!user) {
         setLoading(false);
         return;
       }
 
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/recruiter/usage`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          setUsage(data);
-        }
+        const [usageRes, paymentsRes] = await Promise.all([
+          api.get("/my-subscription"),
+          api.get("/my-payments"),
+        ]);
+        setUsage(usageRes.usage);
+        setPayments(paymentsRes.items || []);
       } catch (err) {
         setError(err.message);
       } finally {
         setLoading(false);
       }
     }
-
-    fetchUsage();
-  }, [session]);
+    fetchData();
+  }, [user]);
 
   const usagePercent = usage ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
   const resetsAt = usage ? new Date(usage.resetsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "December 1, 2026";
-
-  const handleUpgrade = (targetPlan) => {
-    openModal({
-      title: `Upgrade to ${PLANS[targetPlan].name}`,
-      children: (
-        <div className="space-y-4">
-          <p className="text-base-content/70">
-            You&apos;re upgrading from <strong>{planData.name}</strong> to <strong>${PLANS[targetPlan].name}</strong>.
-          </p>
-          <div className="bg-base-200 rounded-lg p-4">
-            <div className="flex justify-between">
-              <span>Monthly price</span>
-              <span className="font-bold">$${PLANS[targetPlan].price}/mo</span>
-            </div>
-            <div className="flex justify-between mt-2">
-              <span>Job posts/month</span>
-              <span className="font-bold">{PLANS[targetPlan].recruiterLimit}</span>
-            </div>
-          </div>
-          <p className="text-sm text-base-content/50">
-            Stripe Checkout will open in a new window. Your subscription will be updated immediately upon successful payment.
-          </p>
-        </div>
-      ),
-      action: {
-        label: "Continue to Checkout",
-        onClick: async () => {
-          setPaymentProcessing(true);
-          try {
-            const token = session?.accessToken || session?.token;
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/billing/create-checkout`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ plan: targetPlan }),
-            });
-
-            const data = await res.json();
-            if (data.url) {
-              window.location.href = data.url;
-            } else {
-              throw new Error(data.error || "Failed to create checkout session");
-            }
-          } catch (err) {
-            alert(err.message);
-          } finally {
-            setPaymentProcessing(false);
-          }
-        },
-      },
-    });
-  };
-
-  const handleManageBilling = () => {
-    openModal({
-      title: "Manage Billing",
-      children: (
-        <div className="space-y-4">
-          <p className="text-base-content/70">
-            You&apos;ll be redirected to the Stripe Customer Portal to manage your subscription, update payment methods, and view invoices.
-          </p>
-        </div>
-      ),
-      action: {
-        label: "Open Customer Portal",
-        onClick: async () => {
-          setPaymentProcessing(true);
-          try {
-            const token = session?.accessToken || session?.token;
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/billing/customer-portal`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-              },
-            });
-
-            const data = await res.json();
-            if (data.url) {
-              window.location.href = data.url;
-            } else {
-              throw new Error(data.error || "Failed to open customer portal");
-            }
-          } catch (err) {
-            alert(err.message);
-          } finally {
-            setPaymentProcessing(false);
-          }
-        },
-      },
-    });
-  };
 
   if (loading) {
     return (
@@ -170,11 +97,50 @@ function BillingContent() {
     );
   }
 
+  const handleUpgrade = async (targetPlan) => {
+    try {
+      const data = await api.post("/create-checkout-session", { plan: targetPlan, currency });
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (err) {
+      alert(err.message || "Failed to create checkout session");
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-heading font-bold text-base-content">Billing</h1>
         <p className="text-base-content/60 mt-1">Manage your recruiter plan and billing</p>
+      </div>
+
+      {/* Currency Toggle */}
+      <div className="flex justify-end">
+        <div className="btn-group bg-base-200 rounded-lg p-1" role="radiogroup">
+          <label className="btn btn-sm">
+            <input
+              type="radio"
+              name="currency"
+              value="USD"
+              checked={currency === "USD"}
+              onChange={() => setCurrency("USD")}
+              aria-label="USD"
+            />
+            USD
+          </label>
+          <label className="btn btn-sm">
+            <input
+              type="radio"
+              name="currency"
+              value="BDT"
+              checked={currency === "BDT"}
+              onChange={() => setCurrency("BDT")}
+              aria-label="BDT"
+            />
+            BDT (৳)
+          </label>
+        </div>
       </div>
 
       {/* Current Plan & Usage */}
@@ -183,7 +149,7 @@ function BillingContent() {
           title="Current Plan"
           value={planData.name}
           icon={<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>}
-          color={isUpgrade ? "success" : "neutral"}
+          color={isPlanActive && isUpgrade ? "success" : "neutral"}
         />
         <StatCard
           title="Monthly Limit"
@@ -206,7 +172,7 @@ function BillingContent() {
       </div>
 
       {/* Usage Progress */}
-      <div className="card card-primary">
+      <Card>
         <div className="card-body">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-heading font-semibold text-lg">Monthly Job Posts Usage</h3>
@@ -225,10 +191,10 @@ function BillingContent() {
             <span className="font-medium">{usagePercent}%</span>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Plan Comparison */}
-      <div className="card card-primary">
+      <Card>
         <div className="card-body">
           <h3 className="font-heading font-semibold text-lg mb-6">Available Plans</h3>
           <div className="overflow-x-auto">
@@ -242,7 +208,7 @@ function BillingContent() {
                         {PLANS[planKey].name}
                       </div>
                       <div className={`text-sm ${currentPlan === planKey ? "text-primary" : "text-base-content/60"}`}>
-                        ${PLANS[planKey].price}/mo
+                        {formatPrice(PLANS[planKey].price, currency)}/mo
                       </div>
                       {currentPlan === planKey && <span className="badge badge-primary badge-xs mt-1">Current</span>}
                     </th>
@@ -257,7 +223,7 @@ function BillingContent() {
                   ))}
                 </tr>
                 <tr>
-                  <td className="font-medium">Applications/month</td>
+                  <td className="font-medium">Applications/month (if seeker)</td>
                   {planOrder.map(planKey => (
                     <td key={planKey} className="text-center font-mono font-bold">{PLANS[planKey].seekerLimit}</td>
                   ))}
@@ -284,16 +250,16 @@ function BillingContent() {
             </table>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Upgrade/Downgrade Actions */}
-      <div className="card card-primary">
+      <Card>
         <div className="card-body">
           <h3 className="font-heading font-semibold text-lg mb-4">Change Plan</h3>
           <div className="grid gap-4 md:grid-cols-4">
             {planOrder.map(planKey => {
               const plan = PLANS[planKey];
-              const isCurrent = currentPlan === planKey;
+              const isCurrent = currentPlan === planKey && isPlanActive;
               const isHigher = planOrder.indexOf(planKey) > currentPlanIndex;
               const isLower = planOrder.indexOf(planKey) < currentPlanIndex;
 
@@ -308,8 +274,9 @@ function BillingContent() {
                 >
                   <div className="text-center mb-3">
                     <div className="font-heading font-bold text-xl">{plan.name}</div>
-                    <div className="text-sm text-base-content/60">${plan.price}/month</div>
+                    <div className="text-sm text-base-content/60">{formatPrice(plan.price, currency)}/month</div>
                     {isCurrent && <span className="badge badge-primary badge-sm mt-1">Current Plan</span>}
+                    {!isPlanActive && currentPlan === planKey && <span className="badge badge-warning badge-sm mt-1">Expired</span>}
                   </div>
                   <ul className="space-y-2 mb-4 text-sm">
                     {plan.features.slice(0, 3).map((feature, idx) => (
@@ -325,8 +292,7 @@ function BillingContent() {
                   {isCurrent ? (
                     <button
                       className="btn btn-outline btn-primary w-full"
-                      onClick={handleManageBilling}
-                      disabled={paymentProcessing}
+                      onClick={() => window.location.href = "/pricing?role=recruiter"}
                     >
                       Manage Billing
                     </button>
@@ -334,7 +300,6 @@ function BillingContent() {
                     <button
                       className="btn btn-primary w-full"
                       onClick={() => handleUpgrade(planKey)}
-                      disabled={paymentProcessing}
                     >
                       Upgrade
                     </button>
@@ -342,7 +307,6 @@ function BillingContent() {
                     <button
                       className="btn btn-outline w-full"
                       onClick={() => handleUpgrade(planKey)}
-                      disabled={paymentProcessing}
                     >
                       Downgrade
                     </button>
@@ -352,23 +316,50 @@ function BillingContent() {
             })}
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* Payment History Placeholder */}
-      <div className="card card-primary">
-        <div className="card-body">
+      {/* Payment History */}
+      <Card className="min-w-0">
+        <div className="card-body min-w-0">
           <h3 className="font-heading font-semibold text-lg mb-4">Payment History</h3>
-          <EmptyState
-            icon={<svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>}
-            title="No payment history yet"
-            description="Your invoices and payment receipts will appear here after your first subscription payment."
-          />
+          {payments.length === 0 ? (
+            <EmptyState
+              icon={<svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>}
+              title="No payment history yet"
+              description="Your invoices and payment receipts will appear here after your first subscription payment."
+            />
+          ) : (
+            <div className="overflow-x-auto w-full">
+              <table className="table w-full min-w-[600px]">
+                <thead>
+                  <tr>
+                    <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm">Plan</th>
+                    <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm">Amount</th>
+                    <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm">Date</th>
+                    <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm">Status</th>
+                    <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm">Mode</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map(payment => (
+                    <tr key={payment.id}>
+                      <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 font-medium text-base-content text-xs sm:text-sm whitespace-nowrap">{payment.plan?.toUpperCase() || payment.plan}</td>
+                      <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-base-content text-xs sm:text-sm whitespace-nowrap">{formatPrice(payment.amount, payment.currency || "USD")}</td>
+                      <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-base-content/60 text-xs sm:text-sm whitespace-nowrap">{payment.createdAt ? new Date(payment.createdAt).toLocaleDateString() : "-"}</td>
+                      <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 whitespace-nowrap">
+                        <Badge className={payment.status === "paid" ? "badge-success badge-sm" : "badge-error badge-sm"}>
+                          {payment.status}
+                        </Badge>
+                      </td>
+                      <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-base-content/60 capitalize text-xs sm:text-sm whitespace-nowrap">{payment.mode}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      </div>
+      </Card>
     </div>
   );
-}
-
-export default function RecruiterBillingPage() {
-  return <BillingContent />;
 }

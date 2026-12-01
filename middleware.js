@@ -8,7 +8,7 @@ const protectedPaths = [
 
 export function middleware(request) {
   const { pathname } = request.nextUrl;
-  const sessionCookie = request.cookies.get("pathly_session");
+  const sessionCookie = request.cookies.get("better-auth.session_token");
 
   for (const { path, role } of protectedPaths) {
     if (pathname.startsWith(path)) {

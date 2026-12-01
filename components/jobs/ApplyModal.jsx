@@ -47,13 +47,21 @@ export function ApplyModal({ job, onSuccess, onClose }) {
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = "Invalid email";
     if (!formData.phone.trim()) newErrors.phone = "Phone is required";
     if (!formData.cvImage) newErrors.cvImage = "CV image is required";
+    if (!job?.id) {
+      newErrors.jobId = "Invalid job ID";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      if (errors.jobId) {
+        toast({ message: errors.jobId, type: "error" });
+      }
+      return;
+    }
 
     setLoading(true);
     try {
@@ -84,7 +92,7 @@ export function ApplyModal({ job, onSuccess, onClose }) {
               </div>
             </div>
           ),
-          action: { label: "Upgrade Plan", onClick: () => { router.push("/pricing"); onClose?.(); } },
+          action: { label: "Upgrade Plan", onClick: () => { onClose?.(); router.push("/pricing"); } },
           onClose,
         });
       } else if (err.code === "ALREADY_APPLIED") {

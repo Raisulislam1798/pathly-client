@@ -31,6 +31,7 @@ const statusColors = {
 
 export default function ApplicationsPage() {
   const { data: session } = useSession();
+  const currentUserId = session?.user?.id || session?.user?._id;
 
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,9 +41,20 @@ export default function ApplicationsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  // Reset state when user changes
   useEffect(() => {
-    fetchApplications();
-  }, [pagination.page, filters]);
+    setApplications([]);
+    setPagination(prev => ({ ...prev, page: 1, total: 0, totalPages: 0 }));
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (currentUserId) {
+      fetchApplications();
+    } else {
+      setApplications([]);
+      setLoading(false);
+    }
+  }, [pagination.page, filters, currentUserId]);
 
   async function fetchApplications() {
     setLoading(true);
@@ -54,8 +66,8 @@ export default function ApplicationsPage() {
         ...(filters.search && { search: filters.search }),
         ...(filters.sort && { sort: filters.sort }),
       });
-      const data = await api.get(`/api/seeker/applications?${params}`);
-      setApplications(data.applications || data);
+      const data = await api.get(`/seeker/applications?${params}`);
+      setApplications(data.items || data.applications || data);
       setPagination(prev => ({ ...prev, total: data.total || 0, totalPages: data.totalPages || 0 }));
     } catch (err) {
       console.error("Failed to fetch applications:", err);
@@ -67,7 +79,7 @@ export default function ApplicationsPage() {
   async function fetchApplicationDetail(id) {
     setDetailLoading(true);
     try {
-      const data = await api.get(`/api/seeker/applications/${id}`);
+      const data = await api.get(`/seeker/applications/${id}`);
       setSelectedApp(data);
       setModalOpen(true);
     } catch (err) {
@@ -115,10 +127,10 @@ export default function ApplicationsPage() {
         <p className="text-base-content/60 mt-1">Track your job applications ({pagination.total})</p>
       </div>
 
-      <div className="card card-primary">
-        <div className="card-body">
-          <div className="flex flex-col sm:flex-row gap-4 mb-6">
-            <div className="flex-1 max-w-xs">
+      <div className="card card-primary min-w-0">
+        <div className="card-body min-w-0">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-6">
+            <div className="flex-1 min-w-0 w-full sm:max-w-xs">
               <Input
                 placeholder="Search applications..."
                 value={filters.search}
@@ -126,12 +138,12 @@ export default function ApplicationsPage() {
                 className="w-full"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               <Select
                 value={filters.status}
                 onChange={e => handleFilterChange("status", e.target.value)}
                 options={statusOptions}
-                className="w-48"
+                className="w-full sm:w-48 min-w-0"
               />
               <Select
                 value={filters.sort}
@@ -142,7 +154,7 @@ export default function ApplicationsPage() {
                   { value: "company_asc", label: "Company A-Z" },
                   { value: "title_asc", label: "Title A-Z" },
                 ]}
-                className="w-48"
+                className="w-full sm:w-48 min-w-0"
               />
             </div>
           </div>
@@ -156,29 +168,58 @@ export default function ApplicationsPage() {
             />
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="table w-full">
+              {/* Mobile Card Layout */}
+              <div className="space-y-3 md:hidden">
+                {applications.map(app => (
+                  <div key={app.id} className="card card-primary hover:bg-base-200/50 cursor-pointer" onClick={() => fetchApplicationDetail(app.id)}>
+                    <div className="card-body p-4">
+                      <div className="flex items-start justify-between gap-3 mb-2">
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-medium text-base-content truncate">{app.jobTitle || app.job?.title}</h4>
+                          <p className="text-base-content/70 text-sm truncate mt-0.5">{app.companyName || app.company?.name || app.job?.company?.name}</p>
+                        </div>
+                        <Badge className={statusColors[app.status] || "badge-ghost"} flex-shrink-0>
+                          {getStatusLabel(app.status)}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-base-content/60">
+                        <span className="whitespace-nowrap">
+                          <span className="font-medium text-base-content/50">Applied: </span>
+                          {app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : "-"}
+                        </span>
+                        <Button variant="ghost" size="sm" onClick={e => { e.stopPropagation(); fetchApplicationDetail(app.id); }}>
+                          View
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table Layout */}
+              <div className="hidden md:block overflow-x-auto w-full min-w-0">
+                <table className="table w-full min-w-[650px]">
                   <thead>
                     <tr>
-                      <th>Job Title</th>
-                      <th>Company</th>
-                      <th>Applied</th>
-                      <th>Status</th>
-                      <th className="text-right">Actions</th>
+                      <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm whitespace-nowrap">Job Title</th>
+                      <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm whitespace-nowrap">Company</th>
+                      <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm whitespace-nowrap">Applied</th>
+                      <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm whitespace-nowrap">Status</th>
+                      <th className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm whitespace-nowrap text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {applications.map(app => (
                       <tr key={app.id} className="hover:bg-base-200/50 cursor-pointer" onClick={() => fetchApplicationDetail(app.id)}>
-                        <td className="font-medium text-base-content">{app.jobTitle || app.job?.title}</td>
-                        <td className="text-base-content/70">{app.companyName || app.company?.name || app.job?.company?.name}</td>
-                        <td className="text-base-content/60 whitespace-nowrap">{app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : "-"}</td>
-                        <td>
+                        <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 font-medium text-base-content text-xs sm:text-sm whitespace-nowrap">{app.jobTitle || app.job?.title}</td>
+                        <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-base-content/70 text-xs sm:text-sm whitespace-nowrap">{app.companyName || app.company?.name || app.job?.company?.name}</td>
+                        <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-base-content/60 text-xs sm:text-sm whitespace-nowrap">{app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : "-"}</td>
+                        <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 whitespace-nowrap">
                           <Badge className={statusColors[app.status] || "badge-ghost"}>
                             {getStatusLabel(app.status)}
                           </Badge>
                         </td>
-                        <td className="text-right">
+                        <td className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-right whitespace-nowrap">
                           <Button variant="ghost" size="sm" onClick={e => { e.stopPropagation(); fetchApplicationDetail(app.id); }}>
                             View
                           </Button>
@@ -190,16 +231,17 @@ export default function ApplicationsPage() {
               </div>
 
               {pagination.totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4 pt-4 border-t border-base-300">
-                  <p className="text-sm text-base-content/60">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 pt-4 border-t border-base-300 min-w-0">
+                  <p className="text-sm sm:text-base text-base-content/60 whitespace-nowrap">
                     Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 w-full sm:w-auto justify-center sm:justify-end">
                     <Button
                       variant="outline"
                       size="sm"
                       disabled={pagination.page === 1}
                       onClick={() => handlePageChange(pagination.page - 1)}
+                      className="flex-1 sm:flex-initial"
                     >
                       Previous
                     </Button>
@@ -208,6 +250,7 @@ export default function ApplicationsPage() {
                       size="sm"
                       disabled={pagination.page === pagination.totalPages}
                       onClick={() => handlePageChange(pagination.page + 1)}
+                      className="flex-1 sm:flex-initial"
                     >
                       Next
                     </Button>

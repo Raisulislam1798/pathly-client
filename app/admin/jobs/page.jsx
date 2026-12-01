@@ -34,6 +34,7 @@ export default function AdminJobsPage() {
   const [actionLoading, setActionLoading] = useState(null);
   const [selectedJob, setSelectedJob] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [deleteModal, setDeleteModal] = useState({ open: false, jobId: null, jobTitle: "" });
 
   useEffect(() => {
     async function fetchJobs() {
@@ -120,6 +121,29 @@ export default function AdminJobsPage() {
       },
       confirmLabel: "Reject Job",
     });
+  };
+
+  const confirmDelete = (jobId, jobTitle) => {
+    setDeleteModal({ open: true, jobId, jobTitle });
+  };
+
+  const handleDelete = async () => {
+    const { jobId } = deleteModal;
+    if (!jobId) return;
+    setActionLoading(jobId);
+    try {
+      await apiFetch(`/admin/jobs/${jobId}`, { method: "DELETE" });
+      setJobs(prev => prev.filter(j => j._id !== jobId));
+      setDeleteModal({ open: false, jobId: null, jobTitle: "" });
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleCloseDeleteModal = () => {
+    setDeleteModal({ open: false, jobId: null, jobTitle: "" });
   };
 
   const handleViewDetail = (job) => {
@@ -250,6 +274,14 @@ export default function AdminJobsPage() {
                         {job.status !== "pending" && (
                           <span className="badge badge-ghost badge-sm">Reviewed</span>
                         )}
+                        <button
+                          className="btn btn-ghost btn-sm btn-circle text-error"
+                          onClick={e => { e.stopPropagation(); confirmDelete(job._id, job.title); }}
+                          disabled={actionLoading === job._id}
+                          title="Delete job"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -374,6 +406,28 @@ export default function AdminJobsPage() {
               )}
             </div>
           }
+        />
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteModal.open && (
+        <ConfirmModal
+          open={deleteModal.open}
+          onClose={handleCloseDeleteModal}
+          title="Delete Job Post"
+          children={
+            <p className="text-base-content/70">
+              Are you sure you want to permanently delete <strong>"{deleteModal.jobTitle}"</strong>?
+              This action cannot be undone and will also remove all applications and saved job references.
+            </p>
+          }
+          action={{
+            label: "Delete Job",
+            onClick: handleDelete,
+            variant: "error",
+            disabled: actionLoading === deleteModal.jobId
+          }}
+          loading={actionLoading === deleteModal.jobId}
         />
       )}
     </div>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "@/lib/auth-client";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const sidebarLinks = {
@@ -40,11 +41,10 @@ const icons = {
   users: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>,
 };
 
-export function Sidebar({ onClose }) {
+export function Sidebar({ onClose, mobileOpen, setMobileOpen }) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session } = useSession();
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const links = session?.user?.role ? sidebarLinks[session.user.role] : [];
 
@@ -52,14 +52,6 @@ export function Sidebar({ onClose }) {
 
   return (
     <>
-      <button
-        className="lg:hidden btn btn-ghost btn-sm fixed bottom-4 right-4 z-50 shadow-lg"
-        onClick={() => setMobileOpen(true)}
-        aria-label="Open menu"
-      >
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
-
       <aside
         className={cn(
           "fixed lg:static inset-y-0 left-0 z-40 w-64 bg-base-200 border-r border-border transform transition-transform duration-300 lg:translate-x-0",
@@ -104,7 +96,7 @@ export function Sidebar({ onClose }) {
               </div>
             </div>
             <button
-              onClick={async () => { await signOut(); router.push("/"); }}
+              onClick={async () => { await signOut(); api.clearTokenCache(); router.push("/"); }}
               className="btn btn-ghost btn-sm w-full mt-2 justify-start text-error"
             >
               <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import Link from "next/link";
+import { useModal } from "@/components/ui/Modal";
+
 
 const tabs = [
   { id: "all", label: "All" },
@@ -18,21 +20,34 @@ const tabs = [
 
 export default function SavedJobsPage() {
   const { data: session } = useSession();
+  const { openModal, closeModal } = useModal();
+  const currentUserId = session?.user?.id || session?.user?._id;
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
 
+  // Reset state when user changes
   useEffect(() => {
-    fetchSavedJobs();
-  }, [activeTab]);
+    setJobs([]);
+    setLoading(true);
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (currentUserId) {
+      fetchSavedJobs();
+    } else {
+      setJobs([]);
+      setLoading(false);
+    }
+  }, [activeTab, currentUserId]);
 
   async function fetchSavedJobs() {
     setLoading(true);
     try {
       const params = new URLSearchParams({ tab: activeTab });
-      const data = await api.get(`/api/seeker/saved-jobs?${params}`);
-      setJobs(data.jobs || data);
+      const data = await api.get(`/seeker/saved-jobs?${params}`);
+      setJobs(data.items || data.jobs || data);
     } catch (err) {
       console.error("Failed to fetch saved jobs:", err);
     } finally {
@@ -40,12 +55,17 @@ export default function SavedJobsPage() {
     }
   }
 
-  async function removeSavedJob(jobId) {
+  async function removeSavedJob(savedJob, modalId) {
+    const jobId = savedJob.jobId || savedJob.job?._id;
     try {
-      await api.delete(`/api/seeker/saved-jobs/${jobId}`);
-      setJobs(prev => prev.filter(j => j.id !== jobId));
+      await api.delete(`/seeker/saved-jobs/${jobId}`);
+      setJobs(prev => prev.filter(j => (j.jobId || j.job?._id) !== jobId));
     } catch (err) {
       console.error("Failed to remove saved job:", err);
+    } finally {
+      if (modalId) {
+        closeModal(modalId);
+      }
     }
   }
 
@@ -171,7 +191,7 @@ export default function SavedJobsPage() {
 
                       <div className="mt-auto flex gap-2 pt-4 border-t border-base-300">
                         <Link
-                          href={`/jobs/${job.slug || job.id}`}
+                          href={`/jobs/${job.jobId || job.job?._id}`}
                           className="btn btn-primary flex-1 gap-2 justify-center"
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -180,7 +200,21 @@ export default function SavedJobsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={e => { e.stopPropagation(); removeSavedJob(job.id); }}
+                          onClick={e => {
+                            e.stopPropagation();
+                            const modalId = openModal({
+                              title: "Delete Saved Job",
+                              children: (
+                                <div className="space-y-2">
+                                  <p className="text-base-content/70">Are you sure you want to remove this saved job?</p>
+                                  <p className="text-sm text-base-content/50">This cannot be undone.</p>
+                                </div>
+                              ),
+                              action: { label: "Confirm Delete", onClick: () => removeSavedJob(job, modalId), variant: "error" },
+                              onClose: () => {},
+                              size: "sm",
+                            });
+                          }}
                           className="flex-1"
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>

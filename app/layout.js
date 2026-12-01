@@ -15,14 +15,14 @@ const manrope = Manrope({
 });
 
 export const metadata = {
-  title: "Pathly",
-  description: "Find your path. Build your career.",
+  title: "Pathly - Find Your Dream Job Today",
+  description: "Pathly connects top talent with world-class companies. Browse thousands of curated opportunities and land your next role faster.",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-theme="pathly" className={`${inter.variable} ${manrope.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-base-100 text-base-content">
+    <html lang="en" className={`${inter.variable} ${manrope.variable} h-full antialiased`} suppressHydrationWarning>
+      <body className="min-h-full bg-[#0E0E10] text-white" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

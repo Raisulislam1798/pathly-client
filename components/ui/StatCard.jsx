@@ -1,6 +1,17 @@
 "use client";
 
-export function StatCard({ title, value, icon: Icon, trend, trendLabel, color = "primary" }) {
+import { isValidElement, cloneElement } from "react";
+
+export function StatCard({ title, value, icon, trend, trendLabel, color = "primary" }) {
+  const renderIcon = () => {
+    if (isValidElement(icon)) {
+      // icon is already a React element (e.g., <svg />) - clone with className
+      return cloneElement(icon, { className: "w-6 h-6" });
+    }
+    // icon is a component function - render it with className
+    return icon ? <icon className="w-6 h-6" /> : null;
+  };
+
   return (
     <div className="card card-primary w-full">
       <div className="card-body">
@@ -18,7 +29,7 @@ export function StatCard({ title, value, icon: Icon, trend, trendLabel, color = 
             )}
           </div>
           <div className={`bg-${color}/10 text-${color} p-3 rounded-xl`}>
-            <Icon className="w-6 h-6" />
+            {renderIcon()}
           </div>
         </div>
       </div>

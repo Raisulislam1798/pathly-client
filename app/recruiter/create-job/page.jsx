@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
+import { api } from "@/lib/api";
 import { useModal, LimitModal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -20,7 +21,7 @@ const steps = [
 function CreateJobForm() {
   const router = useRouter();
   const { data: session } = useSession();
-  const { openModal } = useModal();
+  const { openModal, closeModal } = useModal();
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -43,8 +44,26 @@ function CreateJobForm() {
     company: { name: "", industry: "", website: "", about: "", size: "" },
   });
 
+  const [stepErrors, setStepErrors] = useState({});
+
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Helper to safely get array from state for updaters
+  const getStateArray = (prev, field, defaultValue = []) => {
+    const val = prev[field];
+    if (Array.isArray(val)) return [...val];
+    if (typeof val === "string") return val.split(",").map(s => s.trim()).filter(Boolean);
+    return defaultValue;
+  };
+
+  const handleStringArrayChange = (field, index, value) => {
+    setFormData(prev => {
+      const arr = getStateArray(prev, field);
+      arr[index] = value;
+      return { ...prev, [field]: arr };
+    });
   };
 
   const handleNestedChange = (parent, field, value, index = null) => {
@@ -63,36 +82,57 @@ function CreateJobForm() {
   const addArrayItem = (field, defaultValue = "") => {
     setFormData(prev => ({
       ...prev,
-      [field]: [...prev[field], defaultValue],
+      [field]: [...getStateArray(prev, field), defaultValue],
     }));
   };
 
   const addObjectArrayItem = (field, defaultObj) => {
     setFormData(prev => ({
       ...prev,
-      [field]: [...prev[field], defaultObj],
+      [field]: [...getStateArray(prev, field, [{ icon: "health", label: "" }]), defaultObj],
     }));
   };
 
   const removeArrayItem = (field, index) => {
     setFormData(prev => {
-      const arr = [...prev[field]];
+      const arr = getStateArray(prev, field);
       arr.splice(index, 1);
       return { ...prev, [field]: arr };
     });
   };
 
+  // Helper to safely get array fields (handles string, null, undefined)
+  const getArray = (value, defaultValue = []) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === "string") return value.split(",").map(s => s.trim()).filter(Boolean);
+    return defaultValue;
+  };
+
   const validateStep = (step) => {
+    const errors = {};
     switch (step) {
       case 1:
-        return formData.title && formData.category && formData.type && formData.location;
+        if (!formData.title) errors.title = "Job title is required";
+        if (!formData.category) errors.category = "Category is required";
+        if (!formData.type) errors.type = "Job type is required";
+        if (!formData.isRemote && !formData.location.trim()) errors.location = "Location is required";
+        break;
       case 2:
-        return formData.salaryMin && formData.salaryMax && formData.experience && formData.description;
+        const salaryMin = parseInt(formData.salaryMin);
+        const salaryMax = parseInt(formData.salaryMax);
+        if (!formData.salaryMin) errors.salaryMin = "Minimum salary is required";
+        if (!formData.salaryMax) errors.salaryMax = "Maximum salary is required";
+        if (isNaN(salaryMin) || isNaN(salaryMax) || salaryMin > salaryMax) errors.salaryRange = "Valid salary range is required (min ≤ max)";
+        if (!formData.experience) errors.experience = "Experience level is required";
+        if (!formData.description.trim()) errors.description = "Job description is required";
+        break;
       case 3:
-        return formData.deadline && formData.company.name;
-      default:
-        return false;
+        if (!formData.deadline) errors.deadline = "Application deadline is required";
+        if (!formData.company.name.trim()) errors.companyName = "Company name is required";
+        break;
     }
+    setStepErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async (e) => {
@@ -100,12 +140,9 @@ function CreateJobForm() {
     setError(null);
     setSubmitting(true);
 
-    const token = session?.accessToken || session?.token;
-    if (!token) {
-      setError("Authentication required");
-      setSubmitting(false);
-      return;
-    }
+    const responsibilities = getArray(formData.responsibilities);
+    const skills = getArray(formData.skills);
+    const benefits = getArray(formData.benefits);
 
     const payload = {
       title: formData.title.trim(),
@@ -118,9 +155,9 @@ function CreateJobForm() {
       currency: formData.currency,
       experience: formData.experience.trim(),
       description: formData.description.trim(),
-      responsibilities: formData.responsibilities.filter(r => r.trim()),
-      skills: formData.skills.filter(s => s.trim()),
-      benefits: formData.benefits.filter(b => b.label.trim()),
+      responsibilities: responsibilities.filter(r => r.trim()),
+      skills: skills.filter(s => s.trim()),
+      benefits: benefits.filter(b => b.label?.trim()),
       deadline: formData.deadline,
       company: {
         name: formData.company.name.trim(),
@@ -132,19 +169,12 @@ function CreateJobForm() {
     };
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/recruiter/jobs`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+      const data = await api.post("/recruiter/jobs", payload);
 
-      const data = await res.json();
-
-      if (res.status === 403 && data.code === "LIMIT_REACHED") {
-        openModal({
+      router.push("/recruiter/my-jobs");
+    } catch (err) {
+      if (err.status === 403 && err.code === "LIMIT_REACHED") {
+        const modalId = openModal({
           title: "Monthly Limit Reached",
           children: (
             <div className="space-y-4">
@@ -154,33 +184,27 @@ function CreateJobForm() {
                 </div>
                 <h4 className="text-xl font-semibold">You&apos;ve reached your monthly limit</h4>
                 <p className="text-base-content/60 mt-2">
-                  You&apos;ve used <strong>{data.data.used}/{data.data.limit}</strong> {data.data.plan === "free" ? "free" : data.data.plan} plan actions this month.
+                  You&apos;ve used <strong>{err.data.data.used}/{err.data.data.limit}</strong> {err.data.data.plan === "free" ? "free" : err.data.data.plan} plan actions this month.
                 </p>
                 <p className="text-sm text-base-content/50 mt-1">Limits reset on the 1st of every month.</p>
               </div>
               <div className="bg-base-200 rounded-lg p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm text-base-content/60">Usage this month</span>
-                  <span className="font-medium">{data.data.used}/{data.data.limit}</span>
+                  <span className="font-medium">{err.data.data.used}/{err.data.data.limit}</span>
                 </div>
                 <div className="h-2 bg-base-300 rounded-full overflow-hidden">
-                  <div className="bg-warning h-full rounded-full transition-all" style={{ width: `${Math.min(100, (data.data.used/data.data.limit)*100)}%` }}></div>
+                  <div className="bg-warning h-full rounded-full transition-all" style={{ width: `${Math.min(100, (err.data.data.used/err.data.data.limit)*100)}%` }}></div>
                 </div>
               </div>
             </div>
           ),
-          action: { label: "Upgrade Plan", onClick: () => router.push("/recruiter/billing") },
+          action: { label: "Upgrade Plan", onClick: () => { closeModal(modalId); router.push("/recruiter/billing"); } },
         });
         setSubmitting(false);
         return;
       }
 
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to create job");
-      }
-
-      router.push("/recruiter/my-jobs");
-    } catch (err) {
       setError(err.message);
     } finally {
       setSubmitting(false);
@@ -189,6 +213,14 @@ function CreateJobForm() {
 
   const goNext = () => {
     if (validateStep(currentStep)) {
+      // Clean up empty entries when moving from step 2
+      if (currentStep === 2) {
+        setFormData(prev => ({
+          ...prev,
+          responsibilities: getStateArray(prev, "responsibilities").filter(r => r.trim()),
+          skills: getStateArray(prev, "skills").filter(s => s.trim()),
+        }));
+      }
       setCurrentStep(prev => Math.min(prev + 1, 3));
     }
   };
@@ -202,6 +234,7 @@ function CreateJobForm() {
       <div className="form-control">
         <label className="label"><span className="label-text">Job Title *</span></label>
         <input type="text" className="input input-bordered w-full" placeholder="e.g., Senior Frontend Engineer" value={formData.title} onChange={e => handleChange("title", e.target.value)} required />
+        {stepErrors.title && <label className="label text-error"><span className="label-text-alt">{stepErrors.title}</span></label>}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="form-control">
@@ -210,6 +243,7 @@ function CreateJobForm() {
             <option value="" disabled>Select category</option>
             {categories.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
+          {stepErrors.category && <label className="label text-error"><span className="label-text-alt">{stepErrors.category}</span></label>}
         </div>
         <div className="form-control">
           <label className="label"><span className="label-text">Job Type *</span></label>
@@ -217,11 +251,22 @@ function CreateJobForm() {
             <option value="" disabled>Select type</option>
             {jobTypes.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
+          {stepErrors.type && <label className="label text-error"><span className="label-text-alt">{stepErrors.type}</span></label>}
         </div>
       </div>
       <div className="form-control">
-        <label className="label"><span className="label-text">Location *</span></label>
-        <input type="text" className="input input-bordered w-full" placeholder="e.g., San Francisco, CA (or Remote)" value={formData.location} onChange={e => handleChange("location", e.target.value)} required />
+        <label className="label">
+          <span className="label-text">Location {formData.isRemote ? "(optional for remote)" : "*"}</span>
+        </label>
+        <input
+          type="text"
+          className="input input-bordered w-full"
+          placeholder={formData.isRemote ? "e.g., Worldwide (optional)" : "e.g., San Francisco, CA"}
+          value={formData.location}
+          onChange={e => handleChange("location", e.target.value)}
+          required={!formData.isRemote}
+        />
+        {stepErrors.location && <label className="label text-error"><span className="label-text-alt">{stepErrors.location}</span></label>}
       </div>
       <div className="form-control">
         <label className="label cursor-pointer justify-start gap-2">
@@ -232,141 +277,156 @@ function CreateJobForm() {
     </div>
   );
 
-  const renderStep2 = () => (
-    <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="form-control">
-          <label className="label"><span className="label-text">Minimum Salary *</span></label>
-          <input type="number" className="input input-bordered w-full" placeholder="80000" value={formData.salaryMin} onChange={e => handleChange("salaryMin", e.target.value)} required min="0" />
+  const renderStep2 = () => {
+    const responsibilities = getArray(formData.responsibilities, [""]);
+    const skills = getArray(formData.skills, [""]);
+
+    return (
+      <div className="space-y-6">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="form-control">
+            <label className="label"><span className="label-text">Minimum Salary *</span></label>
+            <input type="number" className="input input-bordered w-full" placeholder="80000" value={formData.salaryMin} onChange={e => handleChange("salaryMin", e.target.value)} required min="0" />
+            {(stepErrors.salaryMin || stepErrors.salaryRange) && <label className="label text-error"><span className="label-text-alt">{stepErrors.salaryMin || stepErrors.salaryRange}</span></label>}
+          </div>
+          <div className="form-control">
+            <label className="label"><span className="label-text">Maximum Salary *</span></label>
+            <input type="number" className="input input-bordered w-full" placeholder="120000" value={formData.salaryMax} onChange={e => handleChange("salaryMax", e.target.value)} required min="0" />
+            {stepErrors.salaryMax && !stepErrors.salaryRange && <label className="label text-error"><span className="label-text-alt">{stepErrors.salaryMax}</span></label>}
+          </div>
         </div>
         <div className="form-control">
-          <label className="label"><span className="label-text">Maximum Salary *</span></label>
-          <input type="number" className="input input-bordered w-full" placeholder="120000" value={formData.salaryMax} onChange={e => handleChange("salaryMax", e.target.value)} required min="0" />
+          <label className="label"><span className="label-text">Currency</span></label>
+          <select className="select select-bordered w-full" value={formData.currency} onChange={e => handleChange("currency", e.target.value)}>
+            {currencies.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="form-control">
+          <label className="label"><span className="label-text">Experience Level *</span></label>
+          <select className="select select-bordered w-full" value={formData.experience} onChange={e => handleChange("experience", e.target.value)} required>
+            <option value="" disabled>Select experience level</option>
+            {experienceLevels.map(e => <option key={e} value={e}>{e}</option>)}
+          </select>
+          {stepErrors.experience && <label className="label text-error"><span className="label-text-alt">{stepErrors.experience}</span></label>}
+        </div>
+        <div className="form-control">
+          <label className="label"><span className="label-text">Job Description *</span></label>
+          <textarea className="textarea textarea-bordered w-full h-40" placeholder="Describe the role, responsibilities, and requirements..." value={formData.description} onChange={e => handleChange("description", e.target.value)} required />
+          {stepErrors.description && <label className="label text-error"><span className="label-text-alt">{stepErrors.description}</span></label>}
+        </div>
+        <div className="form-control">
+          <label className="label">
+            <span className="label-text">Responsibilities</span>
+            <button type="button" className="btn btn-ghost btn-xs btn-circle ml-2" onClick={() => addArrayItem("responsibilities")}>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
+            </button>
+          </label>
+          <div className="space-y-2 mt-2">
+            {responsibilities.map((resp, idx) => (
+              <div key={idx} className="flex gap-2">
+                <input type="text" className="input input-bordered flex-1" placeholder={`Responsibility ${idx + 1}`} value={resp} onChange={e => handleStringArrayChange("responsibilities", idx, e.target.value)} />
+                {responsibilities.length > 1 && (
+                  <button type="button" className="btn btn-ghost btn-xs btn-circle text-error" onClick={() => removeArrayItem("responsibilities", idx)}>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="form-control">
+          <label className="label">
+            <span className="label-text">Required Skills</span>
+            <button type="button" className="btn btn-ghost btn-xs btn-circle ml-2" onClick={() => addArrayItem("skills")}>
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
+            </button>
+          </label>
+          <div className="space-y-2 mt-2">
+            {skills.map((skill, idx) => (
+              <div key={idx} className="flex gap-2">
+                <input type="text" className="input input-bordered flex-1" placeholder={`Skill ${idx + 1} (e.g., React, Node.js)`} value={skill} onChange={e => handleStringArrayChange("skills", idx, e.target.value)} />
+                {skills.length > 1 && (
+                  <button type="button" className="btn btn-ghost btn-xs btn-circle text-error" onClick={() => removeArrayItem("skills", idx)}>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-      <div className="form-control">
-        <label className="label"><span className="label-text">Currency</span></label>
-        <select className="select select-bordered w-full" value={formData.currency} onChange={e => handleChange("currency", e.target.value)}>
-          {currencies.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </div>
-      <div className="form-control">
-        <label className="label"><span className="label-text">Experience Level *</span></label>
-        <select className="select select-bordered w-full" value={formData.experience} onChange={e => handleChange("experience", e.target.value)} required>
-          <option value="" disabled>Select experience level</option>
-          {experienceLevels.map(e => <option key={e} value={e}>{e}</option>)}
-        </select>
-      </div>
-      <div className="form-control">
-        <label className="label"><span className="label-text">Job Description *</span></label>
-        <textarea className="textarea textarea-bordered w-full h-40" placeholder="Describe the role, responsibilities, and requirements..." value={formData.description} onChange={e => handleChange("description", e.target.value)} required />
-      </div>
-      <div className="form-control">
-        <label className="label">
-          <span className="label-text">Responsibilities</span>
-          <button type="button" className="btn btn-ghost btn-xs btn-circle ml-2" onClick={() => addArrayItem("responsibilities")}>
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
-          </button>
-        </label>
-        <div className="space-y-2 mt-2">
-          {formData.responsibilities.map((resp, idx) => (
-            <div key={idx} className="flex gap-2">
-              <input type="text" className="input input-bordered flex-1" placeholder={`Responsibility ${idx + 1}`} value={resp} onChange={e => handleNestedChange("responsibilities", idx, e.target.value)} />
-              {formData.responsibilities.length > 1 && (
-                <button type="button" className="btn btn-ghost btn-xs btn-circle text-error" onClick={() => removeArrayItem("responsibilities", idx)}>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="form-control">
-        <label className="label">
-          <span className="label-text">Required Skills</span>
-          <button type="button" className="btn btn-ghost btn-xs btn-circle ml-2" onClick={() => addArrayItem("skills")}>
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
-          </button>
-        </label>
-        <div className="space-y-2 mt-2">
-          {formData.skills.map((skill, idx) => (
-            <div key={idx} className="flex gap-2">
-              <input type="text" className="input input-bordered flex-1" placeholder={`Skill ${idx + 1} (e.g., React, Node.js)`} value={skill} onChange={e => handleNestedChange("skills", idx, e.target.value)} />
-              {formData.skills.length > 1 && (
-                <button type="button" className="btn btn-ghost btn-xs btn-circle text-error" onClick={() => removeArrayItem("skills", idx)}>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const benefitIcons = ["health", "dental", "vision", "vacation", "401k", "remote", "learning", "equipment", "wellness", "food"];
 
-  const renderStep3 = () => (
-    <div className="space-y-6">
-      <div className="form-control">
-        <label className="label"><span className="label-text">Application Deadline *</span></label>
-        <input type="date" className="input input-bordered w-full" value={formData.deadline} onChange={e => handleChange("deadline", e.target.value)} required min={new Date().toISOString().split("T")[0]} />
-      </div>
-      <h4 className="font-semibold text-base-content border-t pt-4 mt-4">Company Information</h4>
-      <div className="grid gap-4 md:grid-cols-2">
+  const renderStep3 = () => {
+    const benefits = getArray(formData.benefits, [{ icon: "health", label: "" }]);
+
+    return (
+      <div className="space-y-6">
         <div className="form-control">
-          <label className="label"><span className="label-text">Company Name *</span></label>
-          <input type="text" className="input input-bordered w-full" placeholder={session?.user?.companyName || "e.g., TechFlow Systems"} value={formData.company.name} onChange={e => handleNestedChange("company", "name", e.target.value)} required />
+          <label className="label"><span className="label-text">Application Deadline *</span></label>
+          <input type="date" className="input input-bordered w-full" value={formData.deadline} onChange={e => handleChange("deadline", e.target.value)} required min={new Date().toISOString().split("T")[0]} />
+          {stepErrors.deadline && <label className="label text-error"><span className="label-text-alt">{stepErrors.deadline}</span></label>}
         </div>
-        <div className="form-control">
-          <label className="label"><span className="label-text">Industry</span></label>
-          <input type="text" className="input input-bordered w-full" placeholder="e.g., Technology" value={formData.company.industry} onChange={e => handleNestedChange("company", "industry", e.target.value)} />
-        </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="form-control">
-          <label className="label"><span className="label-text">Website</span></label>
-          <input type="url" className="input input-bordered w-full" placeholder="https://company.com" value={formData.company.website} onChange={e => handleNestedChange("company", "website", e.target.value)} />
-        </div>
-        <div className="form-control">
-          <label className="label"><span className="label-text">Company Size</span></label>
-          <select className="select select-bordered w-full" value={formData.company.size} onChange={e => handleNestedChange("company", "size", e.target.value)}>
-            <option value="">Select size</option>
-            <option value="1-10">1-10</option>
-            <option value="11-50">11-50</option>
-            <option value="51-200">51-200</option>
-            <option value="201-500">201-500</option>
-            <option value="501-1000">501-1000</option>
-            <option value="1000+">1000+</option>
-          </select>
-        </div>
-      </div>
-      <div className="form-control">
-        <label className="label"><span className="label-text">About Company</span></label>
-        <textarea className="textarea textarea-bordered w-full h-32" placeholder="Brief description of your company..." value={formData.company.about} onChange={e => handleNestedChange("company", "about", e.target.value)} />
-      </div>
-      <h4 className="font-semibold text-base-content border-t pt-4 mt-4">Benefits</h4>
-      <div className="space-y-2">
-        {formData.benefits.map((benefit, idx) => (
-          <div key={idx} className="flex gap-2">
-            <select className="select select-bordered w-32" value={benefit.icon} onChange={e => handleNestedChange("benefits", "icon", e.target.value, idx)}>
-              {benefitIcons.map(icon => <option key={icon} value={icon}>{icon.charAt(0).toUpperCase() + icon.slice(1)}</option>)}
-            </select>
-            <input type="text" className="input input-bordered flex-1" placeholder="Benefit description" value={benefit.label} onChange={e => handleNestedChange("benefits", "label", e.target.value, idx)} />
-            {(formData.benefits.length > 1 || idx > 0) && (
-              <button type="button" className="btn btn-ghost btn-xs btn-circle text-error" onClick={() => removeArrayItem("benefits", idx)}>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
-              </button>
-            )}
+        <h4 className="font-semibold text-base-content border-t pt-4 mt-4">Company Information</h4>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="form-control">
+            <label className="label"><span className="label-text">Company Name *</span></label>
+            <input type="text" className="input input-bordered w-full" placeholder={session?.user?.companyName || "e.g., TechFlow Systems"} value={formData.company.name} onChange={e => handleNestedChange("company", "name", e.target.value)} required />
+            {stepErrors.companyName && <label className="label text-error"><span className="label-text-alt">{stepErrors.companyName}</span></label>}
           </div>
-        ))}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => addObjectArrayItem("benefits", { icon: "health", label: "" })}>
-          <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
-          Add Benefit
-        </button>
+          <div className="form-control">
+            <label className="label"><span className="label-text">Industry</span></label>
+            <input type="text" className="input input-bordered w-full" placeholder="e.g., Technology" value={formData.company.industry} onChange={e => handleNestedChange("company", "industry", e.target.value)} />
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="form-control">
+            <label className="label"><span className="label-text">Website</span></label>
+            <input type="url" className="input input-bordered w-full" placeholder="https://company.com" value={formData.company.website} onChange={e => handleNestedChange("company", "website", e.target.value)} />
+          </div>
+          <div className="form-control">
+            <label className="label"><span className="label-text">Company Size</span></label>
+            <select className="select select-bordered w-full" value={formData.company.size} onChange={e => handleNestedChange("company", "size", e.target.value)}>
+              <option value="">Select size</option>
+              <option value="1-10">1-10</option>
+              <option value="11-50">11-50</option>
+              <option value="51-200">51-200</option>
+              <option value="201-500">201-500</option>
+              <option value="501-1000">501-1000</option>
+              <option value="1000+">1000+</option>
+            </select>
+          </div>
+        </div>
+        <div className="form-control">
+          <label className="label"><span className="label-text">About Company</span></label>
+          <textarea className="textarea textarea-bordered w-full h-32" placeholder="Brief description of your company..." value={formData.company.about} onChange={e => handleNestedChange("company", "about", e.target.value)} />
+        </div>
+        <h4 className="font-semibold text-base-content border-t pt-4 mt-4">Benefits</h4>
+        <div className="space-y-2">
+          {benefits.map((benefit, idx) => (
+            <div key={idx} className="flex gap-2">
+              <select className="select select-bordered w-32" value={benefit.icon} onChange={e => handleNestedChange("benefits", "icon", e.target.value, idx)}>
+                {benefitIcons.map(icon => <option key={icon} value={icon}>{icon.charAt(0).toUpperCase() + icon.slice(1)}</option>)}
+              </select>
+              <input type="text" className="input input-bordered flex-1" placeholder="Benefit description" value={benefit.label} onChange={e => handleNestedChange("benefits", "label", e.target.value, idx)} />
+              {(benefits.length > 1 || idx > 0) && (
+                <button type="button" className="btn btn-ghost btn-xs btn-circle text-error" onClick={() => removeArrayItem("benefits", idx)}>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              )}
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => addObjectArrayItem("benefits", { icon: "health", label: "" })}>
+            <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/></svg>
+            Add Benefit
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderStepContent = () => {
     switch (currentStep) {

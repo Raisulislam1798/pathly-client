@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "@/lib/auth-client";
+import { api } from "@/lib/api";
 import { StatCard } from "@/components/ui/StatCard";
 import { SkeletonStatCard } from "@/components/ui/Skeletons";
 
@@ -22,40 +23,32 @@ function DashboardStats() {
   const name = session?.user?.name || "Recruiter";
 
   useEffect(() => {
+    let mounted = true;
     async function fetchData() {
-      const token = session?.accessToken || session?.token;
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
       try {
         const [statsRes, usageRes] = await Promise.all([
-          fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/recruiter/stats`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/recruiter/usage`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
+          api.get("/recruiter/stats"),
+          api.get("/recruiter/usage"),
         ]);
 
-        if (statsRes.ok) {
-          const data = await statsRes.json();
-          setStats(data);
-        }
-        if (usageRes.ok) {
-          const data = await usageRes.json();
-          setUsage(data);
+        if (mounted) {
+          setStats(statsRes);
+          setUsage(usageRes);
         }
       } catch (err) {
-        setError(err.message);
+        if (mounted) {
+          setError(err.message);
+        }
       } finally {
-        setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
 
     fetchData();
-  }, [session]);
+    return () => { mounted = false; };
+  }, []);
 
   if (loading) {
     return (

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "@/lib/auth-client";
+import { api } from "@/lib/api";
 import { useModal, ConfirmModal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTableRow } from "@/components/ui/Skeletons";
@@ -28,35 +29,30 @@ function MyJobsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionLoading, setActionLoading] = useState(null);
+  const [deleteModal, setDeleteModal] = useState({ open: false, jobId: null, jobTitle: "" });
 
   useEffect(() => {
+    let mounted = true;
     async function fetchJobs() {
-      const token = session?.accessToken || session?.token;
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/recruiter/jobs`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (res.ok) {
-          const data = await res.json();
+        const data = await api.get("/recruiter/jobs");
+        if (mounted) {
           setJobs(data.items || []);
-        } else {
-          throw new Error("Failed to fetch jobs");
         }
       } catch (err) {
-        setError(err.message);
+        if (mounted) {
+          setError(err.message);
+        }
       } finally {
-        setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
 
     fetchJobs();
-  }, [session]);
+    return () => { mounted = false; };
+  }, []);
 
   // Update tab counts
   const tabsWithCounts = tabs.map(tab => ({
@@ -67,26 +63,12 @@ function MyJobsContent() {
   const filteredJobs = jobs.filter(job => job.status === activeTab);
 
   const handleStatusChange = async (jobId, action) => {
-    const token = session?.accessToken || session?.token;
-    if (!token) return;
-
     setActionLoading(jobId);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/recruiter/jobs/${jobId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ action }),
-      });
+      const res = await api.patch(`/recruiter/jobs/${jobId}`, { action });
 
-      if (res.ok) {
-        const updatedJob = await res.json();
-        setJobs(prev => prev.map(j => j._id === jobId ? updatedJob : j));
-      } else {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to update job");
+      if (res) {
+        setJobs(prev => prev.map(j => j._id === jobId ? res : j));
       }
     } catch (err) {
       alert(err.message);
@@ -100,7 +82,7 @@ function MyJobsContent() {
       title: "Close Job Post",
       children: (
         <p className="text-base-content/70">
-          Are you sure you want to close <strong>&quot;{jobTitle}&quot;</strong>?
+          Are you sure you want to close <strong>"{jobTitle}"</strong>?
           This will stop new applications but keep the job visible to existing applicants.
         </p>
       ),
@@ -114,7 +96,7 @@ function MyJobsContent() {
       title: "Reopen Job Post",
       children: (
         <p className="text-base-content/70">
-          Are you sure you want to reopen <strong>&quot;{jobTitle}&quot;</strong>?
+          Are you sure you want to reopen <strong>"{jobTitle}"</strong>?
           This will allow new applications again.
         </p>
       ),
@@ -131,29 +113,84 @@ function MyJobsContent() {
   const getActionButtons = (job) => {
     if (job.status === "approved") {
       return (
-        <button
-          className="btn btn-ghost btn-sm btn-circle text-error"
-          onClick={() => confirmClose(job._id, job.title)}
-          disabled={actionLoading === job._id}
-          title="Close job"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            className="btn btn-ghost btn-sm btn-circle text-error"
+            onClick={() => confirmClose(job._id, job.title)}
+            disabled={actionLoading === job._id}
+            title="Close job"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+          <button
+            className="btn btn-ghost btn-sm btn-circle text-error"
+            onClick={() => confirmDelete(job._id, job.title)}
+            disabled={actionLoading === job._id}
+            title="Delete job"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
       );
     }
     if (job.status === "closed") {
       return (
+        <div className="flex items-center gap-1">
+          <button
+            className="btn btn-ghost btn-sm btn-circle text-success"
+            onClick={() => confirmReopen(job._id, job.title)}
+            disabled={actionLoading === job._id}
+            title="Reopen job"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+          <button
+            className="btn btn-ghost btn-sm btn-circle text-error"
+            onClick={() => confirmDelete(job._id, job.title)}
+            disabled={actionLoading === job._id}
+            title="Delete job"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      );
+    }
+    if (job.status === "pending" || job.status === "rejected") {
+      return (
         <button
-          className="btn btn-ghost btn-sm btn-circle text-success"
-          onClick={() => confirmReopen(job._id, job.title)}
+          className="btn btn-ghost btn-sm btn-circle text-error"
+          onClick={() => confirmDelete(job._id, job.title)}
           disabled={actionLoading === job._id}
-          title="Reopen job"
+          title="Delete job"
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
         </button>
       );
     }
     return null;
+  };
+
+  const confirmDelete = (jobId, jobTitle) => {
+    setDeleteModal({ open: true, jobId, jobTitle });
+  };
+
+  const handleDelete = async () => {
+    const { jobId } = deleteModal;
+    if (!jobId) return;
+    setActionLoading(jobId);
+    try {
+      await api.delete(`/recruiter/jobs/${jobId}`);
+      setJobs(prev => prev.filter(j => j._id !== jobId));
+      setDeleteModal({ open: false, jobId: null, jobTitle: "" });
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleCloseDeleteModal = () => {
+    setDeleteModal({ open: false, jobId: null, jobTitle: "" });
   };
 
   if (loading) {
@@ -289,6 +326,28 @@ function MyJobsContent() {
           </table>
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteModal.open && (
+        <ConfirmModal
+          open={deleteModal.open}
+          onClose={handleCloseDeleteModal}
+          title="Delete Job Post"
+          children={
+            <p className="text-base-content/70">
+              Are you sure you want to permanently delete <strong>"{deleteModal.jobTitle}"</strong>?
+              This action cannot be undone and will also remove all applications and saved job references.
+            </p>
+          }
+          action={{
+            label: "Delete Job",
+            onClick: handleDelete,
+            variant: "error",
+            disabled: actionLoading === deleteModal.jobId
+          }}
+          loading={actionLoading === deleteModal.jobId}
+        />
+      )}
     </div>
   );
 }

@@ -4,54 +4,76 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="footer bg-base-200 border-t border-border">
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div>
-            <h3 className="font-heading font-bold text-xl text-primary mb-4">Pathly</h3>
-            <p className="text-base-content/60 text-sm">Find your path. Build your career.</p>
+    <footer className="bg-[#141416] border-t border-white/10 py-12 lg:py-16">
+      <div className="max-w-7xl mx-auto px-4 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12 mb-10">
+          {/* Brand Column */}
+          <div className="lg:col-span-1">
+            <Link href="/" className="flex items-center gap-2 mb-6" aria-label="Pathly Home">
+              <svg className="w-8 h-8" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M16 2C8.268 2 2 8.268 2 16C2 23.732 8.268 30 16 30C23.732 30 30 23.732 30 16C30 8.268 23.732 2 16 2Z" stroke="#6366F1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                <path d="M10 16C10 12.686 12.686 10 16 10C19.314 10 22 12.686 22 16" stroke="#6366F1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                <path d="M22 16C22 19.314 19.314 22 16 22C12.686 22 10 19.314 10 16" stroke="#22C55E" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                <path d="M16 10V16" stroke="#F5B83D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+                <circle cx="16" cy="16" r="2" fill="#6366F1"/>
+              </svg>
+              <span className="font-heading font-bold text-xl text-white">Pathly</span>
+            </Link>
+            <p className="text-[#71717A] text-sm leading-relaxed max-w-xs mb-6">
+              The AI-native career platform. Built for people who take their work seriously.
+            </p>
+            <div className="flex items-center gap-4">
+              <a href="#" className="text-[#71717A] hover:text-[#6366F1] transition-colors" aria-label="Facebook">
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" /></svg>
+              </a>
+              <a href="#" className="text-[#71717A] hover:text-[#6366F1] transition-colors" aria-label="Dribbble">
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 2a10 10 0 0 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 0 1 7.8 5.6 8 8 0 0 1-7.8 5.6 8 8 0 0 1-7.8-5.6A8 8 0 0 1 12 4" /></svg>
+              </a>
+              <a href="#" className="text-[#71717A] hover:text-[#6366F1] transition-colors" aria-label="LinkedIn">
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" /></svg>
+              </a>
+            </div>
           </div>
+
+          {/* Product Column */}
           <div>
-            <h4 className="font-semibold mb-4">For Job Seekers</h4>
-            <ul className="space-y-2 text-sm text-base-content/60">
-              <li><Link href="/jobs" className="hover:text-primary transition-colors">Browse Jobs</Link></li>
-              <li><Link href="/pricing" className="hover:text-primary transition-colors">Plans & Pricing</Link></li>
-              <li><Link href="/login" className="hover:text-primary transition-colors">Sign In</Link></li>
-              <li><Link href="/register" className="hover:text-primary transition-colors">Register</Link></li>
+            <h4 className="font-heading font-semibold text-white mb-4">Product</h4>
+            <ul className="space-y-3">
+              {["Job discovery", "Worker AI", "Companies", "Salary data"].map(item => (
+                <li key={item}><Link href="#" className="text-[#A1A1AA] hover:text-[#6366F1] transition-colors text-sm">{item}</Link></li>
+              ))}
             </ul>
           </div>
+
+          {/* Navigations Column */}
           <div>
-            <h4 className="font-semibold mb-4">For Recruiters</h4>
-            <ul className="space-y-2 text-sm text-base-content/60">
-              <li><Link href="/jobs" className="hover:text-primary transition-colors">Browse Talent</Link></li>
-              <li><Link href="/pricing" className="hover:text-primary transition-colors">Recruiter Plans</Link></li>
-              <li><Link href="/login" className="hover:text-primary transition-colors">Sign In</Link></li>
-              <li><Link href="/register" className="hover:text-primary transition-colors">Register Company</Link></li>
+            <h4 className="font-heading font-semibold text-white mb-4">Navigations</h4>
+            <ul className="space-y-3">
+              {["Help center", "Career library", "Contact"].map(item => (
+                <li key={item}><Link href="#" className="text-[#A1A1AA] hover:text-[#6366F1] transition-colors text-sm">{item}</Link></li>
+              ))}
             </ul>
           </div>
+
+          {/* Resources Column */}
           <div>
-            <h4 className="font-semibold mb-4">Company</h4>
-            <ul className="space-y-2 text-sm text-base-content/60">
-              <li><Link href="#" className="hover:text-primary transition-colors">About Us</Link></li>
-              <li><Link href="#" className="hover:text-primary transition-colors">Contact</Link></li>
-              <li><Link href="#" className="hover:text-primary transition-colors">Privacy Policy</Link></li>
-              <li><Link href="#" className="hover:text-primary transition-colors">Terms of Service</Link></li>
+            <h4 className="font-heading font-semibold text-white mb-4">Resources</h4>
+            <ul className="space-y-3">
+              {["Brand Guideline", "Newsroom"].map(item => (
+                <li key={item}><Link href="#" className="text-[#A1A1AA] hover:text-[#6366F1] transition-colors text-sm">{item}</Link></li>
+              ))}
             </ul>
           </div>
         </div>
-        <div className="divider my-8"></div>
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-base-content/40 text-sm">© {new Date().getFullYear()} Pathly. All rights reserved.</p>
-          <div className="flex gap-4">
-            <a href="#" className="text-base-content/50 hover:text-primary transition-colors" aria-label="Twitter">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-11.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z"/></svg>
-            </a>
-            <a href="#" className="text-base-content/50 hover:text-primary transition-colors" aria-label="LinkedIn">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2zM4 6a2 2 0 100-4 2 2 0 000 4z"/></svg>
-            </a>
-            <a href="#" className="text-base-content/50 hover:text-primary transition-colors" aria-label="GitHub">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
-            </a>
+
+        {/* Bottom Bar */}
+        <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-6">
+            <span className="text-[#71717A] text-sm">&copy; {new Date().getFullYear()} Pathly. All rights reserved.</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <Link href="#" className="text-[#71717A] hover:text-[#6366F1] transition-colors text-sm">Terms & Policy</Link>
+            <Link href="#" className="text-[#71717A] hover:text-[#6366F1] transition-colors text-sm">Privacy Guideline</Link>
           </div>
         </div>
       </div>
