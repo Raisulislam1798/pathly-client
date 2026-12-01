@@ -1,11 +1,14 @@
 "use client";
 
 import { ModalProvider } from "@/components/ui/Modal";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 
 export function Providers({ children }) {
   return (
     <ModalProvider>
-      {children}
+      <ToastProvider>
+        {children}
+      </ToastProvider>
     </ModalProvider>
   );
 }

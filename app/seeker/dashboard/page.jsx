@@ -1,7 +1,9 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
+import { api } from "@/lib/api";
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonStatCard } from "@/components/ui/Skeletons";
@@ -18,6 +20,60 @@ export default function SeekerDashboardPage() {
   const { data: session } = useSession();
   const name = session?.user?.name || "Job Seeker";
 
+  const [stats, setStats] = useState({
+    savedJobs: 0,
+    applicationsSubmitted: 0,
+    interviewsScheduled: 0,
+    offersReceived: 0,
+  });
+  const [usage, setUsage] = useState({
+    applications: { used: 0, limit: 3 },
+    savedJobs: { used: 0, limit: Infinity },
+    resetDate: null,
+  });
+  const [activity, setActivity] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchDashboardData() {
+      try {
+        const [statsRes, usageRes, activityRes] = await Promise.all([
+          api.get("/api/seeker/stats"),
+          api.get("/api/seeker/usage"),
+          api.get("/api/seeker/activity"),
+        ]);
+        setStats(statsRes);
+        setUsage(usageRes);
+        setActivity(activityRes);
+      } catch (err) {
+        console.error("Failed to fetch dashboard data:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchDashboardData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-3xl font-heading font-bold text-base-content">Welcome back, {name.split(" ")[0]}</h1>
+          <p className="text-base-content/60 mt-1">Loading your dashboard...</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+          <SkeletonStatCard />
+        </div>
+      </div>
+    );
+  }
+
+  const applicationsPercent = usage.applications.limit === Infinity ? 0 : Math.min(100, (usage.applications.used / usage.applications.limit) * 100);
+  const savedJobsPercent = usage.savedJobs.limit === Infinity ? 0 : Math.min(100, (usage.savedJobs.used / usage.savedJobs.limit) * 100);
+
   return (
     <div className="space-y-8">
       <div>
@@ -26,10 +82,10 @@ export default function SeekerDashboardPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Saved Jobs" value="12" icon={icons.bookmark} color="primary" />
-        <StatCard title="Applications Submitted" value="8" icon={icons["file-text"]} color="info" />
-        <StatCard title="Interviews Scheduled" value="3" icon={icons.users} color="warning" />
-        <StatCard title="Offers Received" value="1" icon={icons.award} color="success" />
+        <StatCard title="Saved Jobs" value={stats.savedJobs} icon={icons.bookmark} color="primary" />
+        <StatCard title="Applications Submitted" value={stats.applicationsSubmitted} icon={icons["file-text"]} color="info" />
+        <StatCard title="Interviews Scheduled" value={stats.interviewsScheduled} icon={icons.users} color="warning" />
+        <StatCard title="Offers Received" value={stats.offersReceived} icon={icons.award} color="success" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -40,29 +96,21 @@ export default function SeekerDashboardPage() {
                 <h3 className="font-heading font-semibold text-lg">Recent Activity</h3>
                 <Link href="/seeker/activity" className="text-sm text-primary hover:underline">View All</Link>
               </div>
-              <div className="space-y-4">
-                <div className="flex items-start gap-3 p-3 bg-base-300/50 rounded-lg">
-                  <div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 bg-info" />
-                  <div>
-                    <p className="text-base-content">Your application for <strong>Senior Product Designer</strong> is now <span className="text-warning">Under Review</span></p>
-                    <p className="text-xs text-base-content/50">2 hours ago</p>
-                  </div>
+              {activity.length === 0 ? (
+                <EmptyState icon={icons.activity} title="No recent activity" description="Your job search activity will appear here" />
+              ) : (
+                <div className="space-y-4">
+                  {activity.map((item, idx) => (
+                    <div key={idx} className="flex items-start gap-3 p-3 bg-base-300/50 rounded-lg">
+                      <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${item.type === "application" ? "bg-info" : item.type === "job" ? "bg-success" : "bg-warning"}`} />
+                      <div>
+                        <p className="text-base-content">{item.message}</p>
+                        <p className="text-xs text-base-content/50">{item.timeAgo}</p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex items-start gap-3 p-3 bg-base-300/50 rounded-lg">
-                  <div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 bg-success" />
-                  <div>
-                    <p className="text-base-content">New job posted: <strong>Full Stack Engineer</strong> at TechFlow Systems</p>
-                    <p className="text-xs text-base-content/50">5 hours ago</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 p-3 bg-base-300/50 rounded-lg">
-                  <div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0 bg-info" />
-                  <div>
-                    <p className="text-base-content">Your profile was viewed by <strong>CloudScale AI</strong></p>
-                    <p className="text-xs text-base-content/50">1 day ago</p>
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -75,23 +123,25 @@ export default function SeekerDashboardPage() {
                 <div>
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-base-content/60">Applications</span>
-                    <span className="font-medium text-base-content">3 / 3</span>
+                    <span className="font-medium text-base-content">{usage.applications.used} / {usage.applications.limit === Infinity ? "∞" : usage.applications.limit}</span>
                   </div>
                   <div className="h-2 bg-base-300 rounded-full overflow-hidden">
-                    <div className="bg-error h-full rounded-full" style={{ width: "100%" }}></div>
+                    <div className={`${usage.applications.used >= usage.applications.limit ? "bg-error" : "bg-primary"} h-full rounded-full`} style={{ width: `${applicationsPercent}%` }}></div>
                   </div>
-                  <p className="text-xs text-base-content/50 mt-1">Limit reached — <Link href="/pricing" className="text-primary hover:underline">Upgrade</Link> to apply more</p>
+                  {usage.applications.used >= usage.applications.limit && (
+                    <p className="text-xs text-base-content/50 mt-1">Limit reached — <Link href="/pricing" className="text-primary hover:underline">Upgrade</Link> to apply more</p>
+                  )}
                 </div>
                 <div>
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-base-content/60">Saved Jobs</span>
-                    <span className="font-medium text-base-content">12 / ∞</span>
+                    <span className="font-medium text-base-content">{usage.savedJobs.used} / {usage.savedJobs.limit === Infinity ? "∞" : usage.savedJobs.limit}</span>
                   </div>
                   <div className="h-2 bg-base-300 rounded-full overflow-hidden">
-                    <div className="bg-primary h-full rounded-full" style={{ width: "40%" }}></div>
+                    <div className="bg-primary h-full rounded-full" style={{ width: `${savedJobsPercent}%` }}></div>
                   </div>
                 </div>
-                <p className="text-xs text-base-content/50">Resets on Dec 1</p>
+                {usage.resetDate && <p className="text-xs text-base-content/50">Resets on {new Date(usage.resetDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>}
               </div>
             </div>
           </div>

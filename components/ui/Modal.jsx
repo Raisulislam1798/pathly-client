@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
+import { Portal } from "react-dom";
 
 const ModalContext = createContext(null);
 
@@ -20,9 +21,11 @@ export function ModalProvider({ children }) {
   return (
     <ModalContext.Provider value={{ modals, openModal, closeModal }}>
       {children}
-      {modals.map(m => (
-        <Modal key={m.id} {...m} onClose={() => closeModal(m.id)} />
-      ))}
+      <div className="fixed inset-0 z-50 pointer-events-none">
+        {modals.map(m => (
+          <Modal key={m.id} {...m} onClose={() => closeModal(m.id)} />
+        ))}
+      </div>
     </ModalContext.Provider>
   );
 }
@@ -33,27 +36,46 @@ export function useModal() {
   return ctx;
 }
 
-function Modal({ title, children, action, onClose, open }) {
+const sizeClasses = {
+  sm: "max-w-md",
+  md: "max-w-lg",
+  lg: "max-w-2xl",
+  xl: "max-w-4xl",
+  full: "max-w-full mx-4",
+};
+
+export function Modal({ title, children, action, onClose, open, size = "md" }) {
   if (!open) return null;
 
   return (
-    <div className="modal modal-open">
-      <div className="modal-box">
-        <h3 className="font-bold text-lg mb-4">{title}</h3>
-        {children}
-        <div className="modal-action mt-4">
-          {action && (
-            <button className="btn btn-primary" onClick={action.onClick}>
-              {action.label}
-            </button>
+    <Portal>
+      <div className="modal modal-open fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
+        <div className="modal-backdrop bg-black/50 fixed inset-0 pointer-events-auto" onClick={onClose} />
+        <div className={`modal-box w-full ${sizeClasses[size] || sizeClasses.md} pointer-events-auto relative`}>
+          {title && (
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-heading font-bold text-lg">{title}</h3>
+              <button
+                className="btn btn-ghost btn-circle btn-sm"
+                onClick={onClose}
+                aria-label="Close modal"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
           )}
-          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          {children}
+          {action && (
+            <div className="modal-action mt-6 flex justify-end gap-2">
+              <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+              <button className={`btn ${action.variant || "btn-primary"}`} onClick={action.onClick}>
+                {action.label}
+              </button>
+            </div>
+          )}
         </div>
       </div>
-      <form method="dialog" className="modal-backdrop" onClick={onClose}>
-        <button>close</button>
-      </form>
-    </div>
+    </Portal>
   );
 }
 
@@ -87,6 +109,7 @@ export function LimitModal({ used, limit, plan, onUpgrade, onClose }) {
     ),
     action: { label: "Upgrade Plan", onClick: onUpgrade },
     onClose,
+    size: "md",
   });
 
   return <button onClick={show} className="btn btn-warning btn-sm">Upgrade Plan</button>;
@@ -100,6 +123,7 @@ export function ConfirmModal({ title, message, onConfirm, onClose, confirmLabel 
     children: <p className="text-base-content/70">{message}</p>,
     action: { label: confirmLabel, onClick: onConfirm, variant },
     onClose,
+    size: "sm",
   });
 
   return <button onClick={show} className="btn btn-ghost btn-sm">{confirmLabel}</button>;

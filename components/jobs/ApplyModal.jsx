@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSession } from "@/lib/auth-client";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useModal } from "@/components/ui/Modal";
 import { ImageUpload } from "@/components/ui/ImageUpload";
@@ -9,6 +10,9 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 export function ApplyModal({ job, onSuccess, onClose }) {
+  const { data: session } = useSession();
+  const user = session?.user;
+
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     fullName: "",
@@ -23,6 +27,18 @@ export function ApplyModal({ job, onSuccess, onClose }) {
   const { toast } = useToast();
   const { openModal } = useModal();
   const router = useRouter();
+
+  useEffect(() => {
+    if (user) {
+      setFormData(prev => ({
+        ...prev,
+        fullName: user.name || "",
+        email: user.email || "",
+        phone: user.phone || "",
+        cvImage: user.resumeImage || null,
+      }));
+    }
+  }, [user]);
 
   const validate = () => {
     const newErrors = {};
@@ -73,6 +89,10 @@ export function ApplyModal({ job, onSuccess, onClose }) {
         });
       } else if (err.code === "ALREADY_APPLIED") {
         toast({ message: "You have already applied to this job", type: "error" });
+      } else if (err.code === "CV_TOO_LARGE") {
+        toast({ message: "CV image exceeds 2MB limit. Please compress and try again.", type: "error" });
+      } else if (err.code === "INVALID_CV_TYPE") {
+        toast({ message: "CV image must be JPG, PNG, or WEBP format.", type: "error" });
       } else {
         toast({ message: err.message || "Failed to submit application", type: "error" });
       }
