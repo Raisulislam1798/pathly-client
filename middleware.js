@@ -7,19 +7,8 @@ const protectedPaths = [
 ];
 
 export function middleware(request) {
-  const { pathname } = request.nextUrl;
-  const sessionCookie = request.cookies.get("better-auth.session_token");
-
-  for (const { path, role } of protectedPaths) {
-    if (pathname.startsWith(path)) {
-      if (!sessionCookie) {
-        const loginUrl = new URL("/login", request.url);
-        loginUrl.searchParams.set("next", pathname);
-        return NextResponse.redirect(loginUrl);
-      }
-    }
-  }
-
+  // Cross-domain deployments don't share the auth cookie with the client domain,
+  // so route protection is handled client-side by RoleGuard. Avoid 307 loops here.
   return NextResponse.next();
 }
 
