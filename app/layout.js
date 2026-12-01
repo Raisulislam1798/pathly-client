@@ -1,5 +1,6 @@
 import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
+import { Providers } from "@/components/providers/Providers";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -21,7 +22,9 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" data-theme="pathly" className={`${inter.variable} ${manrope.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-base-100 text-base-content">{children}</body>
+      <body className="min-h-full flex flex-col bg-base-100 text-base-content">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
